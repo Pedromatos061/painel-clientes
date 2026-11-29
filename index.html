@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<title>Painel de Clientes</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#0b0d12;--card:#161a23;--card2:#1d2230;--blue:#2f7bff;--text:#f2f5fa;--muted:#8b93a7;--red:#ff4d5e}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+#loading{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;z-index:50;transition:opacity .5s}
+#loading.hide{opacity:0;pointer-events:none}
+.orbit{position:relative;width:90px;height:90px}
+.orbit span{position:absolute;inset:0;border-radius:50%;border:4px solid transparent;border-top-color:var(--blue);animation:spin 1.2s linear infinite}
+.orbit span:nth-child(2){inset:12px;border-top-color:#6aa6ff;animation-duration:.9s;animation-direction:reverse}
+.orbit span:nth-child(3){inset:24px;border-top-color:#a9c9ff;animation-duration:.6s}
+.dots{display:flex;gap:8px}
+.dots i{width:10px;height:10px;border-radius:50%;background:var(--blue);animation:bounce 1s ease-in-out infinite}
+.dots i:nth-child(2){animation-delay:.15s}
+.dots i:nth-child(3){animation-delay:.3s}
+.ltext{font-size:22px;letter-spacing:2px;font-weight:600}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes bounce{0%,100%{transform:translateY(0);opacity:.4}50%{transform:translateY(-10px);opacity:1}}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;background:rgba(11,13,18,.92);backdrop-filter:blur(8px)}
+.top h1{flex:1;margin:0;font-size:22px}
+.circ{width:44px;height:44px;border-radius:50%;background:var(--card2);display:flex;align-items:center;justify-content:center;flex:none;transition:transform .15s}
+.circ:active{transform:scale(.9)}
+.circ.blue{background:var(--blue)}
+.circ.red{color:var(--red)}
+.circ svg{width:22px;height:22px}
+.list{padding:4px 16px 110px;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid #232938;border-radius:20px;padding:14px 14px 14px 18px;animation:in .3s ease both}
+.row .info{flex:1;min-width:0;cursor:pointer}
+.row .nome{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .val{color:var(--blue);font-weight:600;margin-top:4px}
+.row .circ{width:38px;height:38px}
+.row .circ svg{width:18px;height:18px}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.fab{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;background:var(--blue);box-shadow:0 8px 24px rgba(47,123,255,.45);display:flex;align-items:center;justify-content:center}
+.fab svg{width:28px;height:28px}
+.empty{text-align:center;color:var(--muted);margin-top:80px;padding:0 30px;line-height:1.6}
+.form{padding:8px 16px 40px;display:flex;flex-direction:column;gap:16px}
+label{display:block;color:var(--muted);font-size:13px;margin:0 0 6px 4px}
+.inp{width:100%;background:var(--card);border:1px solid #2a3042;border-radius:16px;padding:15px 16px;color:var(--text);font-size:16px;outline:0}
+.inp:focus{border-color:var(--blue)}
+.btn{width:100%;padding:16px;border-radius:16px;background:var(--blue);font-weight:700;font-size:16px}
+.btn.danger{background:transparent;border:1px solid var(--red);color:var(--red)}
+.btn.red{background:var(--red)}
+.btn.ghost{background:var(--card2)}
+.field{background:var(--card);border:1px solid #232938;border-radius:18px;padding:14px 16px;display:flex;align-items:center;gap:10px}
+.field .t{flex:1;min-width:0}
+.field small{color:var(--muted);display:block;margin-bottom:4px}
+.field b{word-break:break-all;font-weight:600;font-size:16px}
+#toast{position:fixed;left:50%;bottom:100px;transform:translate(-50%,20px);background:#1f6bff;color:#fff;padding:10px 18px;border-radius:30px;opacity:0;transition:.3s;pointer-events:none;z-index:60;font-size:14px;white-space:nowrap}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:24px;z-index:40}
+.box{background:var(--card);border-radius:22px;padding:22px;width:100%;max-width:360px}
+.box h3{margin:0 0 8px}
+.box p{color:var(--muted);margin:0 0 18px;line-height:1.4}
+.acts{display:flex;gap:10px}
+.acts .btn{padding:13px}
+</style>
+</head>
+<body>
+<div id="loading">
+  <div class="orbit"><span></span><span></span><span></span></div>
+  <div class="ltext">Loading...</div>
+  <div class="dots"><i></i><i></i><i></i></div>
+</div>
+<div id="app"></div>
+<div id="toast"></div>
+<div id="modal"></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ic=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>';
+const P={
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ edit:'<path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>',
+ trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+ copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+ back:'<path d="M15 18l-6-6 6-6"/>',
+ down:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+ up:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>'
+};
+
+/* ---------- Banco de dados (IndexedDB) ---------- */
+let db,clientes=[],cur={view:'home'};
+function openDB(){return new Promise((ok,err)=>{
+ const r=indexedDB.open('painelClientes',1);
+ r.onupgradeneeded=()=>r.result.createObjectStore('clientes',{keyPath:'id',autoIncrement:true});
+ r.onsuccess=()=>{db=r.result;ok()};
+ r.onerror=()=>err(r.error);
+})}
+function tx(mode,fn){return new Promise((ok,err)=>{
+ const t=db.transaction('clientes',mode);
+ const req=fn(t.objectStore('clientes'));
+ t.oncomplete=()=>ok(req&&req.result);
+ t.onerror=()=>err(t.error);
+})}
+async function loadAll(){
+ clientes=(await tx('readonly',s=>s.getAll()))||[];
+ clientes.sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR',{sensitivity:'base'}));
+}
+
+/* ---------- Utilidades ---------- */
+const money=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const parseMoney=t=>{t=String(t).trim().replace(/[^\d.,]/g,'');if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');return parseFloat(t)||0};
+let tt;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2000)}
+async function copyText(t){
+ try{await navigator.clipboard.writeText(t)}
+ catch{const x=document.createElement('textarea');x.value=t;x.style.cssText='position:fixed;opacity:0';document.body.appendChild(x);x.select();document.execCommand('copy');x.remove()}
+ toast('Copiado com sucesso!');
+}
+function confirmBox(t,p,okTxt,fn){
+ const m=$('#modal');
+ m.innerHTML=`<div class="ov"><div class="box"><h3>${esc(t)}</h3><p>${esc(p)}</p><div class="acts"><button class="btn ghost" data-m="no">Cancelar</button><button class="btn red" data-m="yes">${esc(okTxt)}</button></div></div></div>`;
+ m.onclick=e=>{const k=e.target.dataset.m;
+  if(e.target.classList.contains('ov')||k==='no'){m.innerHTML=''}
+  else if(k==='yes'){m.innerHTML='';fn()}};
+}
+
+/* ---------- Telas ---------- */
+function homeHTML(){
+ const rows=clientes.map((c,i)=>`<div class="row" style="animation-delay:${Math.min(i,10)*30}ms">
+  <div class="info" data-a="open" data-id="${c.id}"><div class="nome">${esc(c.nome)}</div><div class="val">${money(c.valor)}</div></div>
+  <button class="circ" data-a="edit" data-id="${c.id}" aria-label="Editar">${ic(P.edit)}</button>
+  <button class="circ red" data-a="del" data-id="${c.id}" aria-label="Excluir">${ic(P.trash)}</button></div>`).join('');
+ return `<div class="top"><h1>Clientes</h1>
+  <button class="circ" data-a="export" aria-label="Fazer backup">${ic(P.down)}</button>
+  <button class="circ" data-a="import" aria-label="Importar backup">${ic(P.up)}</button></div>
+  ${clientes.length?`<div class="list">${rows}</div>`:`<div class="empty">Nenhum cliente cadastrado.<br>Toque no botão + para adicionar.</div>`}
+  <button class="fab" data-a="new" aria-label="Adicionar cliente">${ic(P.plus)}</button>`;
+}
+function detailHTML(){
+ const c=clientes.find(x=>x.id===cur.id);
+ if(!c){cur={view:'home'};return homeHTML()}
+ const f=(t,v,k)=>`<div class="field"><div class="t"><small>${t}</small><b>${esc(v)||'—'}</b></div>${k?`<button class="circ" data-a="copy" data-f="${k}" aria-label="Copiar ${t}">${ic(P.copy)}</button>`:''}</div>`;
+ return `<div class="top"><butt
