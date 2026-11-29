@@ -66,12 +66,6 @@ label{display:block;color:var(--muted);font-size:13px;margin:0 0 6px 4px}
 </style>
 </head>
 <body>
-  <script>
-function mostraErro(m){var d=document.getElementById('erro');if(!d){d=document.createElement('pre');d.id='erro';d.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:99;background:#300;color:#fff;padding:10px;white-space:pre-wrap;font-size:12px;border-radius:8px';document.body.appendChild(d)}d.textContent+=m+'\n'}
-window.addEventListener('error',function(e){mostraErro('ERRO: '+e.message+' (linha '+e.lineno+')')});
-window.addEventListener('unhandledrejection',function(e){mostraErro('ERRO: '+e.reason)});
-setTimeout(function(){var l=document.getElementById('loading');if(l){l.style.opacity='0';l.style.pointerEvents='none'}},4500);
-  </script>
 <div id="loading">
   <div class="orbit"><span></span><span></span><span></span></div>
   <div class="ltext">Loading...</div>
@@ -149,4 +143,101 @@ function detailHTML(){
  const c=clientes.find(x=>x.id===cur.id);
  if(!c){cur={view:'home'};return homeHTML()}
  const f=(t,v,k)=>`<div class="field"><div class="t"><small>${t}</small><b>${esc(v)||'—'}</b></div>${k?`<button class="circ" data-a="copy" data-f="${k}" aria-label="Copiar ${t}">${ic(P.copy)}</button>`:''}</div>`;
- return `<div class="top"><butt
+ return `<div class="top"><button class="circ" data-a="back" aria-label="Voltar">${ic(P.back)}</button><h1>Cliente</h1>
+  <button class="circ blue" data-a="edit" data-id="${c.id}" aria-label="Editar">${ic(P.edit)}</button></div>
+  <div class="form">${f('Nome do cliente',c.nome)}${f('MAC',c.mac,'mac')}${f('KEY',c.key,'key')}${f('Aplicativo utilizado',c.app)}${f('Valor',money(c.valor))}</div>`;
+}
+function formHTML(){
+ const c=cur.id?clientes.find(x=>x.id===cur.id):null;
+ const v=c||{nome:'',mac:'',key:'',app:'',valor:''};
+ const inp=(id,l,val,ex='')=>`<div><label for="${id}">${l}</label><input class="inp" id="${id}" value="${esc(val)}" autocomplete="off" ${ex}></div>`;
+ return `<div class="top"><button class="circ" data-a="back" aria-label="Voltar">${ic(P.back)}</button><h1>${c?'Editar cliente':'Novo cliente'}</h1></div>
+  <div class="form">
+   ${inp('f-nome','Nome do cliente',v.nome)}
+   ${inp('f-mac','MAC',v.mac,'spellcheck="false" autocapitalize="characters"')}
+   ${inp('f-key','KEY',v.key,'spellcheck="false"')}
+   ${inp('f-app','Aplicativo utilizado',v.app)}
+   ${inp('f-valor','Valor (R$)',c?String(v.valor).replace('.',','):'','inputmode="decimal" placeholder="0,00"')}
+   <button class="btn" data-a="save">Salvar cadastro</button>
+   ${c?`<button class="btn danger" data-a="del" data-id="${c.id}">Excluir cliente</button>`:''}
+  </div>`;
+}
+function render(){
+ const a=$('#app');
+ a.innerHTML=cur.view==='detail'?detailHTML():cur.view==='form'?formHTML():homeHTML();
+}
+function go(view,id){cur={view,id};history.pushState(cur,'');render();window.scrollTo(0,0)}
+addEventListener('popstate',e=>{cur=e.state||{view:'home'};render()});
+
+/* ---------- Ações dos botões ---------- */
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-a]');if(!b)return;
+ const a=b.dataset.a,id=Number(b.dataset.id);
+ if(a==='open')go('detail',id);
+ else if(a==='edit')go('form',id);
+ else if(a==='new')go('form');
+ else if(a==='back')history.back();
+ else if(a==='copy'){const c=clientes.find(x=>x.id===cur.id);copyText((c&&c[b.dataset.f])||'')}
+ else if(a==='save'){
+  const nome=$('#f-nome').value.trim();
+  if(!nome){toast('Digite o nome do cliente');$('#f-nome').focus();return}
+  const d={nome,mac:$('#f-mac').value.trim(),key:$('#f-key').value.trim(),app:$('#f-app').value.trim(),valor:parseMoney($('#f-valor').value)};
+  if(cur.id)d.id=cur.id;
+  await tx('readwrite',s=>s.put(d));
+  await loadAll();toast('Cadastro salvo!');history.back();
+ }
+ else if(a==='del'){
+  const c=clientes.find(x=>x.id===id);if(!c)return;
+  confirmBox('Excluir cliente?',`Tem certeza que deseja excluir "${c.nome}"? Essa ação não pode ser desfeita.`,'Excluir',async()=>{
+   await tx('readwrite',s=>s.delete(id));
+   await loadAll();toast('Cliente excluído');
+   if(cur.view==='home')render();else go('home');
+  });
+ }
+ else if(a==='export'){
+  const data=JSON.stringify({app:'painel-clientes',data:new Date().toISOString(),clientes},null,2);
+  const u=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+  const l=document.createElement('a');
+  l.href=u;l.download='backup-clientes-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(l);l.click();l.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Backup gerado!');
+ }
+ else if(a==='import')$('#file').click();
+});
+
+/* ---------- Importar backup ---------- */
+$('#file').addEventListener('change',async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{
+  const j=JSON.parse(await f.text());
+  const lista=Array.isArray(j)?j:j.clientes;
+  if(!Array.isArray(lista))throw 0;
+  const key=c=>[c.nome,c.mac,c.key,c.app].join('|').toLowerCase();
+  const have=new Set(clientes.map(key));let n=0;
+  await new Promise((ok,err)=>{
+   const t=db.transaction('clientes','readwrite');const s=t.objectStore('clientes');
+   lista.forEach(c=>{
+    if(!c||!c.nome||have.has(key(c)))return;
+    const d={...c};delete d.id;d.valor=Number(d.valor)||0;
+    s.add(d);have.add(key(c));n++;
+   });
+   t.oncomplete=ok;t.onerror=()=>err(t.error);
+  });
+  await loadAll();render();toast(n+' cliente(s) importado(s)');
+ }catch{toast('Arquivo de backup inválido')}
+});
+
+/* ---------- Início do app ---------- */
+(async()=>{
+ const t0=Date.now();
+ try{
+  await openDB();await loadAll();
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+ }catch(err){alert('Erro ao abrir o armazenamento: '+err)}
+ history.replaceState(cur,'');render();
+ setTimeout(()=>{$('#loading').classList.add('hide');setTimeout(()=>$('#loading').remove(),600)},Math.max(0,3000-(Date.now()-t0)));
+})();
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
