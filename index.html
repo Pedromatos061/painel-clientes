@@ -66,6 +66,12 @@ label{display:block;color:var(--muted);font-size:13px;margin:0 0 6px 4px}
 </style>
 </head>
 <body>
+  <script>
+function mostraErro(m){var d=document.getElementById('erro');if(!d){d=document.createElement('pre');d.id='erro';d.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:99;background:#300;color:#fff;padding:10px;white-space:pre-wrap;font-size:12px;border-radius:8px';document.body.appendChild(d)}d.textContent+=m+'\n'}
+window.addEventListener('error',function(e){mostraErro('ERRO: '+e.message+' (linha '+e.lineno+')')});
+window.addEventListener('unhandledrejection',function(e){mostraErro('ERRO: '+e.reason)});
+setTimeout(function(){var l=document.getElementById('loading');if(l){l.style.opacity='0';l.style.pointerEvents='none'}},4500);
+  </script>
 <div id="loading">
   <div class="orbit"><span></span><span></span><span></span></div>
   <div class="ltext">Loading...</div>
